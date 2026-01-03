@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  manticore:
+    build: ./manticore
+    container_name: html-search-manticore
+    ports:
+      - "9308:9308"  # HTTP API
+      - "9306:9306"  # MySQL protocol (опционально)
+    volumes:
+      - ./data:/data/html:ro  # Только для чтения
+      - manticore_data:/var/lib/manticore
+      - manticore_logs:/var/log/manticore
+    environment:
+      - MANTICORE_URL=http://localhost:9308
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9308/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  web:
+    build: ./web
+    container_name: html-search-web
+    ports:
+      - "8080:80"  # Веб-интерфейс
+    depends_on:
+      - manticore
+    volumes:
+      - ./data:/data/html:ro  # Только для чтения
+    environment:
+      - MANTICORE_URL=http://manticore:9308
+      - FLASK_ENV=production
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  manticore_data:
+  manticore_logs:
